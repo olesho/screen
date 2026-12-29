@@ -66,6 +66,7 @@ class Follow:
         self.session, self.path = session, path
         self.pos, self.first = 0, True
         self.prompt, self.working, self.quiet = '', False, False
+        self.command = ''   # typed last; Claude works on it only if it is a skill's
         self.asks, self.found = {}, []
         self.open = False   # within a turn
         self.tools, self.starting, self.drawers = [], set(), set()   # this turn's tool calls; the screen's drawers
@@ -97,7 +98,7 @@ class Follow:
             return
         if d.get('cwd') and not self.project:
             self.project = os.path.basename(d['cwd'])
-        if d.get('isSidechain') or d.get('isMeta') or kind not in ('user', 'assistant'):
+        if d.get('isSidechain') or d.get('isMeta') or d.get('isCompactSummary') or kind not in ('user', 'assistant'):
             return
         message = d.get('message') or {}
         content = message.get('content')
@@ -119,11 +120,21 @@ class Follow:
             elif text.startswith('[Request'):
                 self.working = self.open = False
             elif text and not text.startswith(INSERTED):
+                command = re.search(r'<command-name>(.*?)</command-name>', text, re.S)
+                args = re.search(r'<command-args>(.*?)</command-args>', text, re.S)
+                self.command = f"{command[1]} {args[1] if args else ''}".strip() if command else ''
+                # /clear, /exit, /model and the like have no turn: what Claude writes tells
+                self.working = not text.startswith(('<command-', '<local-command-', '<bash-'))
                 if not text.startswith('<'):
                     self.prompt = text
-                self.working = True
                 self.asks.clear()
             return
+        if message.get('model') == '<synthetic>':   # Claude Code's own words: an error, "No response requested."
+            self.working = self.open = False
+            return
+        if not self.quiet:
+            self.working = True
+            self.prompt, self.command = self.command or self.prompt, ''
         for b in blocks:
             if b.get('type') == 'tool_use':
                 self.tools.append(is_screens(b))

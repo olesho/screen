@@ -3,9 +3,9 @@ import json,os,tempfile
 d=tempfile.mkdtemp();os.environ['SCREEN_SESSIONS']=d
 import store,follow,draw
 s=store.Session('x');os.makedirs(s.path('turns'));p=d+'/t.jsonl';open(p,'w').close();f=follow.Follow(s,p);f.poll();f.first=False;k=0
-def put(typ,content,stop=None,**x):
+def put(typ,content,stop=None,model=None,**x):
     global k;k+=1
-    with open(p,'a') as o:o.write(json.dumps(dict(type=typ,uuid=str(k),message=dict(content=content,stop_reason=stop),**x))+'\n')
+    with open(p,'a') as o:o.write(json.dumps(dict(type=typ,uuid=str(k),message=dict(content=content,stop_reason=stop,model=model),**x))+'\n')
     f.poll()
 A=lambda n:s.answer(n)
 put('user','do it');assert f.working and s.turns()==[]
@@ -49,6 +49,14 @@ put('user','next');end('Next answer 2');m=s.turns()[-1];n=m-1
 f.mute(A(m)['key']);open(s.turn_path(n,'skipped'),'w').close()
 assert s.turns()[-1]==n and draw.todo(s)==(n,'uk')
 put('user','more');end('More');assert s.turns()[-1]==m+1
+# commands with no turn leave nothing to wait for; a skill's is work once Claude writes; Claude Code's own replies end it
+for c in '/clear','/exit','/model':
+    put('user','<command-name>%s</command-name>\n<command-message>x</command-message>\n<command-args></command-args>'%c);assert not f.busy(),c
+    put('user','<local-command-stdout>Bye!</local-command-stdout>');assert not f.busy(),c
+put('assistant',[dict(type='text',text='No response requested.')],'stop_sequence',model='<synthetic>');assert not f.busy()
+put('user','<command-message>fix</command-message>\n<command-name>/fix</command-name>\n<command-args>it</command-args>');put('assistant',[dict(type='text',text='on it')],'tool_use');assert f.busy() and f.prompt=='/fix it'
+end('Fixed.');assert A(s.turns()[-1])['prompt']=='/fix it' and not f.busy()
+put('user','go on');assert f.busy();put('assistant',[dict(type='text',text='API Error: x')],'stop_sequence',model='<synthetic>');assert not f.busy()
 # titles, and answers given while the server was down
 put('ai-title',None);f.line(dict(type='ai-title',aiTitle='A'));assert f.title=='A'
 f.line(dict(type='custom-title',customTitle='Mine'));f.line(dict(type='ai-title',aiTitle='B'));assert f.title=='Mine'
