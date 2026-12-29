@@ -115,7 +115,9 @@ try:
     assert ask('POST', '/s/one/close')[0] == 403 and ask('POST', '/s/one/close', Origin='http://evil.test')[0] == 403
     for bad in (dict(language='xx', auto=True), dict(language='uk'), dict(language='uk', auto='yes'), dict(language='same', auto=True)):
         assert ask('POST', '/settings', bad, **own)[0] == 400
-    assert ask('POST', '/settings', dict(language='de', auto=True))[0] == 403 and len(ask('GET', '/languages')[1]) > 60
+    assert ask('POST', '/settings', dict(language='de', auto=True))[0] == 403 and len(ask('GET', '/languages')[1]) == 70
+    names = [name for _, name, _ in ask('GET', '/languages')[1]]
+    assert names == sorted(names)
     assert ask('GET', '/s/../turns')[0] == 404 and ask('GET', '/s/gone/turns')[0] == 404 and ask('GET', '/s/one/turns/99')[0] == 404
     assert 'id=tabs' in ask('GET', '/')[1]
     # a new language: pushed, and every drawer is asked to translate its latest answer

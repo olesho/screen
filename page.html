@@ -125,7 +125,7 @@ const save=x=>fetch('/settings',{method:'POST',headers:{'Content-Type':'applicat
 const drawSettings=()=>{
   $('autoh').textContent=w.auto;$('autop').textContent=w.autop;$('langh').textContent=w.lang+': '+own();$('langp').textContent=w.langp;$('find').placeholder=w.find;$('find').setAttribute('aria-label',w.find);$('auto').checked=prefs.auto;
   const f=$('find').value.trim().toLowerCase(),L=languages.filter(l=>!f||l.some(x=>x.toLowerCase().includes(f)));
-  $('langs').innerHTML=L.map(([c,en,name])=>`<button data-c="${c}" aria-pressed=${c==prefs.language}>${esc(name)}<small>${esc(en)}</small></button>`).join('')||`<p>${w.nolang}</p>`};
+  $('langs').innerHTML=L.map(([c,en,name])=>`<button data-c="${c}" aria-pressed=${c==prefs.language}>${esc(en)}<small lang="${c}">${esc(name)}</small></button>`).join('')||`<p>${w.nolang}</p>`};
 $('gear').onclick=()=>pick('settings');$('find').oninput=drawSettings;
 $('auto').onchange=()=>save({auto:$('auto').checked});
 $('langs').onclick=e=>{const b=e.target.closest('button');if(b)save({language:b.dataset.c})};
