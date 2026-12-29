@@ -32,8 +32,12 @@ To update: `git pull`, `python3 screen.py install`, and restart the server
   half a minute long, and so is each translation. Nothing runs between answers.
   Every new answer of an open tab is drawn: close the tabs you don't use.
 - **What a drawing may do**: read this folder, write its own answer's files and run the
-  two commands that check and show it. Your settings, hooks, skills and MCP servers are
-  left out of it.
+  two commands that check and show it. Your hooks, skills, MCP servers
+  and settings are left out of it, but for how you sign in.
+- **A gateway or a cloud provider**: drawings sign in as your sessions do, from `env`,
+  `apiKeyHelper` and the like in `~/.claude/settings.json`. If you set it in your shell
+  instead, start the server from there: type `/screen` in a session that has it. A
+  project's own settings are not read.
 - **Privacy**: the server listens on 127.0.0.1. Everything it shows is in `sessions/`,
   which git ignores: it holds your answers, so don't publish it.
 

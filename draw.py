@@ -2,7 +2,7 @@
 
 It may read this folder, write its own turn's files and run `check` and `show`: the
 answer it draws is text from anywhere, so nothing it says can reach further. The
-person's settings, hooks, skills and MCP servers are left out.
+person's hooks, skills, MCP servers and settings are left out, but for how they sign in.
 """
 import json
 import os
@@ -60,6 +60,16 @@ def claude():
     return found
 
 
+LOGIN = ('apiKeyHelper', 'awsAuthRefresh', 'awsCredentialExport', 'gcpAuthRefresh', 'forceLoginMethod', 'forceLoginOrgUUID')
+
+
+def login():
+    """How the person's Claude Code signs in, for a gateway or a cloud provider: (environment, settings)."""
+    home = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude')
+    given = read_json(os.path.join(home, 'settings.json'), {})
+    return {k: str(v) for k, v in (given.get('env') or {}).items()}, {k: given[k] for k in LOGIN if k in given}
+
+
 def guide():
     parts = [read(os.path.join(HERE, 'GUIDE.md'))]
     for name in ('kit.css', 'example/answer.md', 'example/scene.html', 'example/question.json'):
@@ -72,7 +82,7 @@ def command(s, n):
                'Bash(python3 screen.py check *)', 'Bash(python3 screen.py show *)']
     return [claude(), '-p', '--model', os.environ.get('SCREEN_MODEL') or 'sonnet', '--system-prompt', guide(),
             '--tools', 'Bash,Read,Write,Edit', '--allowedTools', *allowed, '--permission-mode', 'dontAsk',
-            '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence',
+            '--setting-sources', '', '--settings', json.dumps(login()[1]), '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence',
             '--output-format', 'json']
 
 
@@ -130,6 +140,7 @@ class Drawer:
             return 'the claude command was not found; set SCREEN_CLAUDE to its path', True
         env = {k: v for k, v in os.environ.items() if k not in ('CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION',
                                                                 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ATTENDED')}
+        env.update(login()[0])   # not on the command line, where other users could read a token
         p = subprocess.Popen(command(s, n), cwd=HERE, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, text=True, start_new_session=True)
         out = {}
