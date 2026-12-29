@@ -131,7 +131,9 @@ try:
     assert tab(m, 'one')['translated'] and next_job('two')['language'] == "the answer's own language"
     ask('POST', '/settings', dict(language='de', auto=False), **own)
     until(q, lambda m: not tab(m, 'one')['translated'])
-    assert next_job('one')['turn'] == 1
+    # the original of an answer drawn in translation is its text, at once and with nothing to draw
+    turn = ask('GET', '/s/one/turns/1')[1]
+    assert turn['doc'] is None and turn['units'][0][1] == 'First answer.' and ask('GET', '/s/one/turns')[1][0]['ready'] and 'nothing_yet' in next_job('one')
     ask('POST', '/settings', dict(language='uk', auto=True), **own)
     m = until(q, lambda m: tab(m, 'one')['translated'] and tab(m, 'two')['translated'])[1]
     assert ask('GET', '/s/one/turns')[1][0]['ready'] and 'nothing_yet' in next_job('one')

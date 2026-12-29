@@ -49,12 +49,26 @@ def units(answer):
     return out
 
 
+DRAWER = 'Draw answers for the screen'   # the drawing agent's description, as the skill gives it
+INSERTED = ('Base directory for this skill', '[SYSTEM NOTIFICATION', 'Another Claude session sent', 'Stop hook feedback', 'Caveat')
+TAGGED = re.compile(r'<(task-notification|system-reminder|agent-message)\b.*?</\1>', re.S)
+
+
+def is_screens(tool):
+    """Is this tool call the screen's own: joining, closing, starting the drawer?"""
+    given = tool.get('input') or {}
+    return (tool.get('name') == 'Skill' and given.get('skill') == 'screen' or given.get('description') == DRAWER
+            or bool(re.fullmatch(r'python3 +("[^"]*|\S*)screen\.py"? +(join|close)( +--session +\S+)?', str(given.get('command', '')).strip())))
+
+
 class Follow:
     def __init__(self, session, path):
         self.session, self.path = session, path
         self.pos, self.first = 0, True
         self.prompt, self.working, self.quiet = '', False, False
         self.asks, self.found = {}, []
+        self.open = False   # within a turn
+        self.tools, self.starting, self.drawers = [], set(), set()   # this turn's tool calls; the screen's drawers
         self.title = self.named = self.project = ''
 
     def add(self, key, text, ask, at, prompt):
@@ -93,24 +107,33 @@ class Follow:
             for b in blocks:
                 if b.get('type') == 'tool_result':
                     self.asks.pop(b.get('tool_use_id'), None)
-            if text and not text.startswith('Caveat'):
-                self.quiet = bool(re.search('<command-name>/screen<', text))
+                    if b.get('tool_use_id') in self.starting:
+                        self.drawers |= set(re.findall(r'agentId: ([\w-]+)', json.dumps(b.get('content'))))
+            typed = TAGGED.sub('', text).strip()
+            if typed and not typed.startswith(INSERTED):   # the person's own words, whatever came with them
+                self.quiet, self.tools, self.open = '/screen</command-name>' in typed, [], True
+            elif text and not self.open:   # a notification that starts a turn; one within a turn changes nothing
+                self.quiet, self.tools, self.open = DRAWER in text or any(x in text for x in self.drawers), [], True
             if self.quiet:
                 self.working = False
             elif text.startswith('[Request'):
-                self.working = False
-            elif text and not text.startswith('Caveat'):
+                self.working = self.open = False
+            elif text and not text.startswith(INSERTED):
                 if not text.startswith('<'):
                     self.prompt = text
                 self.working = True
                 self.asks.clear()
             return
         for b in blocks:
+            if b.get('type') == 'tool_use':
+                self.tools.append(is_screens(b))
+                if (b.get('input') or {}).get('description') == DRAWER:
+                    self.starting.add(b['id'])
             if b.get('type') == 'tool_use' and b['name'] == 'AskUserQuestion':
                 self.asks[b['id']] = (b['input'].get('questions') or [], d.get('timestamp'))
         if text and message.get('stop_reason') == 'end_turn':
-            self.working = False
-            if self.quiet or re.fullmatch(r'Screen: [^\n]*', text):
+            self.working = self.open = False
+            if self.quiet or self.tools and all(self.tools) or re.fullmatch(r'Screen: [^\n]*', text):
                 self.mute(d['uuid'])
             else:
                 self.found.append((d['uuid'], text, None, d.get('timestamp'), self.prompt))

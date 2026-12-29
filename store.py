@@ -150,6 +150,11 @@ class Session:
         """The language turn n is to be shown in."""
         return settings()['language'] if self.translated() else self.original(n)
 
+    def as_text(self, n):
+        """The original of an answer drawn only in translation is its own text: nothing to draw, nothing to wait for."""
+        ready = self.ready(n)
+        return bool(ready) and not self.translated() and self.want(n) not in ready
+
     def set_view(self, translated=None, turn=None):
         view = self.view()
         if translated is not None:
@@ -173,14 +178,14 @@ class Session:
         out = []
         for n in self.turns():
             ready, want = self.ready(n), self.want(n)
-            out.append(dict(n=n, shown=max((x['at'] for x in ready.values()), default=None), ready=want in ready,
+            out.append(dict(n=n, shown=max((x['at'] for x in ready.values()), default=None), ready=want in ready or self.as_text(n),
                             language=want, native=self.original(n) == settings()['language'],
                             skipped=os.path.exists(self.turn_path(n, 'skipped'))))
         return out
 
     def view_turn(self, n):
         a, ready, want = self.answer(n), self.ready(n), self.want(n)
-        lang = want if want in ready else max(ready, key=lambda k: ready[k]['at'], default=None)
+        lang = want if want in ready else None if self.as_text(n) else max(ready, key=lambda k: ready[k]['at'], default=None)
         return dict(n=n, language=lang, prompt=a['prompt'][:400], text=a['text'], ask=a['ask'],
                     units=[[k, t, is_heading(k, t)] for k, t in a['units']],
                     doc=self.scene_page(n, lang) if lang else None,

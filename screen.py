@@ -100,7 +100,7 @@ def todo(s, who=''):
     asked = s.view().get('turn')
     for n in [n] + ([asked] if asked in turns else []):
         lang, ready = s.want(n), s.ready(n)
-        if lang not in ready and not os.path.exists(s.turn_path(n, 'skipped')):
+        if lang not in ready and not s.as_text(n) and not os.path.exists(s.turn_path(n, 'skipped')):
             break
     else:
         return None

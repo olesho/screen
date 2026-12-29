@@ -29,6 +29,22 @@ put('user',[dict(type='tool_result',tool_use_id='z',content='x')]);end('The scre
 put('user','start the screen');end('Screen: http://127.0.0.1:7650/');assert s.turns()[-1]==n and not f.working
 put('user','<command-name>/screen</command-name>');end('Screen is up.\n\nMore');put('user','start the screen');end('Screen: http://127.0.0.1:7650/');assert s.turns()[-1]==n
 put('user','next');end('Next answer');m=s.turns()[-1];assert m==n+1 and A(m)['prompt']=='next'
+def tool(id,name,**i):put('assistant',[dict(type='tool_use',id=id,name=name,input=i)],'tool_use')
+m=s.turns()[-1]
+# an older Claude Code: the skill's text is not marked as inserted, and the reply is chatty
+put('user','<command-name>/screen</command-name>');put('user','Base directory for this skill: /x');end('The screen is up!\n\nAnything else?');assert s.turns()[-1]==m
+# asked for the screen in words, and answered at length
+put('user','start the screen please');tool('t1','Skill',skill='screen');tool('t2','Bash',command='python3 "/x/skill/../screen.py" join --session x');tool('t3','Agent',description=follow.DRAWER,prompt='Read');put('user',[dict(type='tool_result',tool_use_id='t3',content=[dict(type='text',text='launched. agentId: abc123 (internal)')])]);end('All set. The screen is running.\n\nMore?');assert s.turns()[-1]==m
+# the drawer reports or stops, and the agent comments on it
+put('user','Another Claude session sent a message: <agent-message from="abc123">done</agent-message>');end('The drawing agent stopped: no Chrome.');assert s.turns()[-1]==m
+put('user','<task-notification><summary>Agent "Draw answers for the screen" finished</summary></task-notification>');end('It has finished.');assert s.turns()[-1]==m
+# but other work, and other notifications, are answers
+put('user','<task-notification>tests done</task-notification>');end('The tests pass.');assert s.turns()[-1]==m+1
+put('user','fix it and start the screen');tool('t4','Edit',file_path='a');tool('t5','Bash',command='python3 screen.py join');end('Fixed it.');assert s.turns()[-1]==m+2
+# the drawer's notification within a real turn, or beside the person's question, hides nothing
+put('user','carry on');put('user','<task-notification><summary>Agent "Draw answers for the screen" finished</summary></task-notification>');end('Carried on.');assert s.turns()[-1]==m+3
+put('user','<system-reminder>Agent "Draw answers for the screen" finished</system-reminder>\nWhy did it stop?');end('Because.');assert s.turns()[-1]==m+4
+put('user','next');end('Next answer 2');m=s.turns()[-1];n=m-1
 # one an older version drew is hidden, the answer before it is drawn, and numbers are not reused
 f.mute(A(m)['key']);open(s.turn_path(n,'skipped'),'w').close()
 assert s.turns()[-1]==n and screen.todo(s)['turn']==n
