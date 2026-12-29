@@ -57,6 +57,16 @@ put('assistant',[dict(type='text',text='No response requested.')],'stop_sequence
 put('user','<command-message>fix</command-message>\n<command-name>/fix</command-name>\n<command-args>it</command-args>');put('assistant',[dict(type='text',text='on it')],'tool_use');assert f.busy() and f.prompt=='/fix it'
 end('Fixed.');assert A(s.turns()[-1])['prompt']=='/fix it' and not f.busy()
 put('user','go on');assert f.busy();put('assistant',[dict(type='text',text='API Error: x')],'stop_sequence',model='<synthetic>');assert not f.busy()
+# such a command ends, so a notification after it starts a turn: the old drawer's end, told on resuming, is no answer
+def told(what,id='abc123'):put('user','<task-notification><task-id>%s</task-id><summary>%s</summary></task-notification>'%(id,what))
+stopped='Agent "Draw answers for the screen" was stopped';m=s.turns()[-1]
+for output in True,False:
+    put('user','<command-name>/exit</command-name>\n<command-message>exit</command-message>')
+    if output:put('user','<local-command-stdout>Bye!</local-command-stdout>')
+    told(stopped);end('A background task was stopped.');assert s.turns()[-1]==m and not f.busy()
+put('user','<bash-input>ls</bash-input>');put('user','<bash-stdout>x</bash-stdout><bash-stderr></bash-stderr>');told(stopped);end('It was stopped.');assert s.turns()[-1]==m
+put('user','<command-name>/exit</command-name>');told('Tests done','other1');end('The tests pass now.');assert s.turns()[-1]==m+1   # another task's news is an answer
+put('user','<command-message>fix</command-message>\n<command-name>/fix</command-name>');told(stopped);end('Fixed again.');assert s.turns()[-1]==m+2   # a skill's turn is open from the start
 # titles, and answers given while the server was down
 put('ai-title',None);f.line(dict(type='ai-title',aiTitle='A'));assert f.title=='A'
 f.line(dict(type='custom-title',customTitle='Mine'));f.line(dict(type='ai-title',aiTitle='B'));assert f.title=='Mine'

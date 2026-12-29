@@ -115,6 +115,8 @@ class Follow:
                 self.quiet, self.tools, self.open = '/screen</command-name>' in typed, [], True
             elif text and not self.open:   # a notification that starts a turn; one within a turn changes nothing
                 self.quiet, self.tools, self.open = DRAWER in text or any(x in text for x in self.drawers), [], True
+            if not self.quiet and text.startswith(('<command-name>', '<local-command-', '<bash-')):
+                self.open = False   # /exit, /model, !ls: no turn follows (a skill's command starts with <command-message>)
             if self.quiet:
                 self.working = False
             elif text.startswith('[Request'):
