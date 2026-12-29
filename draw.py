@@ -49,7 +49,7 @@ def job(s, n, lang):
     return dict(language=LANGS[lang], write=files(lang), shot=s.turn_path(n, f'shot.{lang}.png'),
                 check=command('check'), show=command('show'), translate_from=files(old) if old else None,
                 user_prompt=a['prompt'][:1500], parts=[dict(u=i, kind=k, text=t) for i, (k, t) in enumerate(a['units'])],
-                agent_question=a['ask'],
+                agent_question=a['ask'], background=[] if old else a.get('past', []),
                 previous_scene=s.turn_path(earlier[-1], f'scene.{next(iter(s.ready(earlier[-1])))}.html') if earlier and not old else None)
 
 

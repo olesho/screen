@@ -61,6 +61,16 @@ def is_screens(tool):
             or bool(re.fullmatch(r'python3 +("[^"]*|\S*)screen\.py"? +(join|close)( +--session +\S+)?', str(given.get('command', '')).strip())))
 
 
+def question(asked):
+    return '\n\n'.join(q.get('question', '') + '\n\n' + '\n'.join(
+        f"- **{o.get('label', '')}**: {o.get('description', '')}" for o in q.get('options', [])) for q in asked)
+
+
+def cut(text, most):
+    """The start, where the conclusion is, and the end, where the question is."""
+    return text if len(text) <= most else text[:most * 2 // 3] + '\n[…]\n' + text[-most // 3:]
+
+
 class Follow:
     def __init__(self, session, path):
         self.session, self.path = session, path
@@ -68,11 +78,15 @@ class Follow:
         self.prompt, self.working, self.quiet = '', False, False
         self.command = ''   # typed last; Claude works on it only if it is a skill's
         self.asks, self.found = {}, []
+        self.past = []   # the last three exchanges, so that the next answer can be understood
         self.open = False   # within a turn
         self.tools, self.starting, self.drawers = [], set(), set()   # this turn's tool calls; the screen's drawers
         self.title = self.named = self.project = ''
 
-    def add(self, key, text, ask, at, prompt):
+    def remember(self, said, answer):
+        self.past = (self.past + [dict(user=cut(said, 600), agent=cut(answer, 3000))])[-3:]
+
+    def add(self, key, text, ask, at, prompt, past=()):
         s = self.session
         for n in s.turns()[-3:]:
             if s.answer(n)['key'] == key:
@@ -80,7 +94,7 @@ class Follow:
         n = (s.all_turns() or [0])[-1] + 1
         os.makedirs(s.turn_path(n))
         write_json(s.turn_path(n, 'answer.json'), dict(n=n, key=key, at=at, captured=time.time(), prompt=prompt,
-                                                       text=text, units=units(text), ask=ask))
+                                                       text=text, units=units(text), ask=ask, past=list(past)))
 
     def mute(self, key):
         """The screen's own replies are not answers: never drawn, and hidden if an older version drew them."""
@@ -107,7 +121,11 @@ class Follow:
         if kind == 'user':
             for b in blocks:
                 if b.get('type') == 'tool_result':
-                    self.asks.pop(b.get('tool_use_id'), None)
+                    asked = self.asks.pop(b.get('tool_use_id'), None)
+                    if asked:   # what the person chose
+                        reply = b.get('content')
+                        reply = reply if isinstance(reply, str) else ''.join(x.get('text', '') for x in reply or [])
+                        self.remember(self.prompt, question(asked[0]) + '\n\nThe user answered: ' + reply)
                     if b.get('tool_use_id') in self.starting:
                         self.drawers |= set(re.findall(r'agentId: ([\w-]+)', json.dumps(b.get('content'))))
             typed = TAGGED.sub('', text).strip()
@@ -149,7 +167,8 @@ class Follow:
             if self.quiet or self.tools and all(self.tools) or re.fullmatch(r'Screen: [^\n]*', text):
                 self.mute(d['uuid'])
             else:
-                self.found.append((d['uuid'], text, None, d.get('timestamp'), self.prompt))
+                self.found.append((d['uuid'], text, None, d.get('timestamp'), self.prompt, self.past))
+                self.remember(self.prompt, text)
 
     def poll(self):
         """Read what was added. Returns whether anything was."""
@@ -180,9 +199,7 @@ class Follow:
         for x in found:
             self.add(*x)
         for key, (questions, at) in list(self.asks.items()):
-            text = '\n\n'.join(q.get('question', '') + '\n\n' + '\n'.join(
-                f"- **{o.get('label', '')}**: {o.get('description', '')}" for o in q.get('options', [])) for q in questions)
-            self.add(key, text, questions, at, self.prompt)
+            self.add(key, question(questions), questions, at, self.prompt, self.past)
         return cut > 0
 
     def busy(self):

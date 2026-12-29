@@ -67,6 +67,12 @@ for output in True,False:
 put('user','<bash-input>ls</bash-input>');put('user','<bash-stdout>x</bash-stdout><bash-stderr></bash-stderr>');told(stopped);end('It was stopped.');assert s.turns()[-1]==m
 put('user','<command-name>/exit</command-name>');told('Tests done','other1');end('The tests pass now.');assert s.turns()[-1]==m+1   # another task's news is an answer
 put('user','<command-message>fix</command-message>\n<command-name>/fix</command-name>');told(stopped);end('Fixed again.');assert s.turns()[-1]==m+2   # a skill's turn is open from the start
+# an answer comes with the three exchanges before it, a choice made in a dialog among them
+put('user','which store?');end('Two options: 1. Redis 2. SQLite. Which?');put('user','the second');end('Done, I went with the second option.')
+past=A(s.turns()[-1])['past'];assert len(past)==3 and past[-1]==dict(user='which store?',agent='Two options: 1. Redis 2. SQLite. Which?')
+put('user','and the port?');put('assistant',[dict(type='tool_use',id='q9',name='AskUserQuestion',input=dict(questions=[dict(question='Port?',options=[dict(label='80',description='a')])]))],'tool_use');put('user',[dict(type='tool_result',tool_use_id='q9',content='Port? = 80')]);end('Set.')
+past=A(s.turns()[-1])['past'];assert past[-1]['user']=='and the port?' and past[-1]['agent'].endswith('The user answered: Port? = 80') and past[-2]['user']=='the second'
+assert len(follow.cut('x'*9000,3000))<3020 and draw.job(s,s.turns()[-1],'uk')['background']==past
 # titles, and answers given while the server was down
 put('ai-title',None);f.line(dict(type='ai-title',aiTitle='A'));assert f.title=='A'
 f.line(dict(type='custom-title',customTitle='Mine'));f.line(dict(type='ai-title',aiTitle='B'));assert f.title=='Mine'
@@ -75,7 +81,7 @@ with open(p,'a') as o:
     for i in(1,2):o.write(json.dumps(dict(type='assistant',uuid='down%d'%i,message=dict(content=[dict(type='text',text='Down %d'%i)],stop_reason='end_turn')))+'\n')
 g=follow.Follow(s,p);g.poll();assert [A(x)['text'] for x in s.turns()[-2:]]==['Down 1','Down 2'] and s.turns()[-1]==n+2
 g=follow.Follow(s,p);g.poll();assert s.turns()[-1]==n+2
-new=store.Session('new');g=follow.Follow(new,p);g.poll();assert [new.answer(x)['text'] for x in new.turns()]==['Down 2']
+new=store.Session('new');g=follow.Follow(new,p);g.poll();assert [new.answer(x)['text'] for x in new.turns()]==['Down 2'] and new.answer(1)['past'][-1]['agent']=='Down 1'
 # which language an answer is in
 for text,lang in[('Done. The page is up and `foo` is in it.','en'),('Готово. Сторінка працює, і її видно.','uk'),('Fertig. Die Seite läuft und ist nicht im Netz sichtbar.',None),('Listo. La página está en marcha.',None),('Готово. Страница работает, это видно.',None),('Yes.','en')]:assert store.script(text)==lang,text
 print('ok')
