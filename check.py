@@ -29,7 +29,7 @@ def browser():
 def chrome(args, height=720):
     profile = tempfile.mkdtemp()
     try:
-        return subprocess.run([browser(), '--headless=new', '--force-prefers-reduced-motion', '--hide-scrollbars', '--disable-gpu',
+        return subprocess.run([browser(), '--headless=new', '--use-mock-keychain', '--password-store=basic', '--force-prefers-reduced-motion', '--hide-scrollbars', '--disable-gpu',
                                '--no-first-run', '--disable-extensions', '--disable-background-networking',
                                '--disable-component-update', '--disable-sync', '--no-default-browser-check',
                                f'--user-data-dir={profile}', f'--window-size=1280,{height}', '--virtual-time-budget=2500', *args],
