@@ -1,0 +1,10 @@
+*{box-sizing:border-box;margin:0;min-width:0}
+html,body{height:100%;overflow:hidden;background:var(--bg)}
+body{--bg:#fff;--ink:#14110f;--dim:#6b6762;--hot:#1d2bd8;--soft:#eee;color:var(--ink);font:19px/1.38 "Avenir Next","Segoe UI",system-ui,sans-serif}
+#s{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;padding:40px 48px;background:var(--bg);overflow:hidden}
+h1{font-size:46px;line-height:1.06;font-weight:650;letter-spacing:-.02em}h2{font-size:23px;line-height:1.2;font-weight:650}
+code{font:.88em ui-monospace,Menlo,monospace}small{font-size:17px;line-height:1.35;color:var(--dim);display:block}
+svg{display:block;overflow:visible}svg text{font-family:inherit;fill:var(--ink)}
+.row{display:flex;gap:24px}.g{display:grid;gap:18px}.ask{background:var(--hot);color:#fff;padding:13px 20px;border-radius:8px;font-weight:600}.ask small{color:inherit;font-weight:450}
+[data-u]{transition:opacity .15s}.lit [data-u]:not(.on):not(:has(.on)):not(.on *){opacity:.18}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.001s!important;animation-iteration-count:1!important;animation-delay:0s!important}}

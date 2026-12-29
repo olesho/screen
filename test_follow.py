@@ -1,0 +1,47 @@
+"""python3 test_follow.py: the follower on a made-up transcript."""
+import json,os,tempfile
+d=tempfile.mkdtemp();os.environ['SCREEN_SESSIONS']=d
+import store,screen,follow
+s=store.Session('x');os.makedirs(s.path('turns'));p=d+'/t.jsonl';open(p,'w').close();f=follow.Follow(s,p);f.poll();f.first=False;k=0
+def put(typ,content,stop=None,**x):
+    global k;k+=1
+    with open(p,'a') as o:o.write(json.dumps(dict(type=typ,uuid=str(k),message=dict(content=content,stop_reason=stop),**x))+'\n')
+    f.poll()
+A=lambda n:s.answer(n)
+put('user','do it');assert f.working and s.turns()==[]
+put('assistant',[dict(type='text',text='let me look')],'tool_use');assert s.turns()==[]
+put('assistant',[dict(type='text',text='subagent done')],'end_turn',isSidechain=True);assert s.turns()==[]
+put('assistant',[dict(type='tool_use',id='q1',name='AskUserQuestion',input=dict(questions=[dict(question='Which?',options=[dict(label='A',description='a'),dict(label='B',description='b')])]))],'tool_use')
+assert s.turns()==[1] and A(1)['ask'][0]['question']=='Which?' and len(A(1)['units'])==3
+f.poll();assert s.turns()==[1]
+put('user',[dict(type='tool_result',tool_use_id='q1',content='A')]);assert not f.asks
+put('assistant',[dict(type='text',text='Done.\n\n- one `x`\n- two')],'end_turn');assert s.turns()==[1,2] and A(2)['prompt']=='do it' and not f.working and A(2)['ask'] is None
+put('user','<task-notification>x</task-notification>');assert f.prompt=='do it' and f.working
+with open(p,'a') as o:o.write('{"type":"assis')
+f.poll();assert s.turns()==[1,2]
+with open(p,'a') as o:o.write('tant"}\n'+''.join(json.dumps(x)+'\n' for x in [dict(type='user',uuid='u8',message=dict(content='first')),dict(type='assistant',uuid='u9',message=dict(content=[dict(type='text',text='Yes.')],stop_reason='end_turn')),dict(type='user',uuid='u10',message=dict(content='second'))]))
+f.poll();assert A(3)['prompt']=='first' and f.prompt=='second' and f.working
+# the screen's own turns are never drawn
+def end(t):put('assistant',[dict(type='text',text=t)],'end_turn')
+end('Real answer?');n=s.turns()[-1];assert A(n)['text']=='Real answer?'
+put('user','<command-message>screen</command-message>\n<command-name>/screen</command-name>');assert not f.working
+put('user',[dict(type='tool_result',tool_use_id='z',content='x')]);end('The screen is running.\n\nMy question is still open?');assert s.turns()[-1]==n
+put('user','start the screen');end('Screen: http://127.0.0.1:7650/');assert s.turns()[-1]==n and not f.working
+put('user','<command-name>/screen</command-name>');end('Screen is up.\n\nMore');put('user','start the screen');end('Screen: http://127.0.0.1:7650/');assert s.turns()[-1]==n
+put('user','next');end('Next answer');m=s.turns()[-1];assert m==n+1 and A(m)['prompt']=='next'
+# one an older version drew is hidden, the answer before it is drawn, and numbers are not reused
+f.mute(A(m)['key']);open(s.turn_path(n,'skipped'),'w').close()
+assert s.turns()[-1]==n and screen.todo(s)['turn']==n
+put('user','more');end('More');assert s.turns()[-1]==m+1
+# titles, and answers given while the server was down
+put('ai-title',None);f.line(dict(type='ai-title',aiTitle='A'));assert f.title=='A'
+f.line(dict(type='custom-title',customTitle='Mine'));f.line(dict(type='ai-title',aiTitle='B'));assert f.title=='Mine'
+n=s.turns()[-1]
+with open(p,'a') as o:
+    for i in(1,2):o.write(json.dumps(dict(type='assistant',uuid='down%d'%i,message=dict(content=[dict(type='text',text='Down %d'%i)],stop_reason='end_turn')))+'\n')
+g=follow.Follow(s,p);g.poll();assert [A(x)['text'] for x in s.turns()[-2:]]==['Down 1','Down 2'] and s.turns()[-1]==n+2
+g=follow.Follow(s,p);g.poll();assert s.turns()[-1]==n+2
+new=store.Session('new');g=follow.Follow(new,p);g.poll();assert [new.answer(x)['text'] for x in new.turns()]==['Down 2']
+# which language an answer is in
+for text,lang in[('Done. The page is up and `foo` is in it.','en'),('Готово. Сторінка працює, і її видно.','uk'),('Fertig. Die Seite läuft und ist nicht im Netz sichtbar.',None),('Listo. La página está en marcha.',None),('Готово. Страница работает, это видно.',None),('Yes.','en')]:assert store.script(text)==lang,text
+print('ok')

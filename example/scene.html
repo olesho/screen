@@ -1,0 +1,36 @@
+<style>
+body{--bg:#f4f1ea;--ink:#1c2230;--dim:#5d6270;--hot:#c8321f;--soft:#cfd8e6}
+.cols{display:flex;gap:44px;margin-top:22px}
+.steps{flex:1;display:grid;gap:14px;align-content:start}
+.steps div{padding-left:16px;border-left:4px solid var(--soft)}
+.steps .bad{border-color:var(--hot)}
+.steps b{font-size:21px;display:block}
+.fix{display:flex;gap:18px;margin-top:18px}
+.fix div{flex:1;background:#fff;border-radius:10px;padding:13px 18px;font-size:18px}
+.fix b{font-size:20px}
+#full{stroke-dasharray:9 7;animation:run 1.2s linear infinite}
+@keyframes run{to{stroke-dashoffset:-16}}
+</style>
+<h1 data-u="0">The nightly backup fails at 02:10:<br>it shares a full disk with the export</h1>
+<small data-u="0" style="margin-top:8px">Three times this week, always while the image export was still writing.</small>
+<div class=cols>
+ <svg width=640 height=318 viewBox="0 0 640 318" font-size=16>
+  <g data-u="2"><path d="M60 270 L110 110 H460 L468 270 Z" fill="var(--soft)"/><text x=250 y=205 font-weight=650 font-size=19>export: 40 GB</text></g>
+  <g data-u="3"><path d="M130 110 L176 70 V110 Z" fill="var(--hot)"/><path id=full d="M60 70 H630" stroke="var(--hot)" stroke-width=3 fill=none /><text x=630 y=60 text-anchor=end font-weight=650 style="fill:var(--hot)">50 GB free: the limit</text></g>
+  <g data-u="0"><circle cx=176 cy=70 r=9 fill="var(--hot)"/><text x=176 y=44 text-anchor=middle font-weight=650 style="fill:var(--hot)">02:10 disk full</text></g>
+  <g data-u="4"><text x=484 y=200 font-size=17>02:40 files deleted,</text><text x=484 y=222 font-size=17>no trace by morning</text></g>
+  <path d="M60 270 H630" stroke="var(--ink)" stroke-width=2 />
+  <text x=60 y=294 text-anchor=middle>02:00</text><text x=460 y=294 text-anchor=middle>02:40</text>
+  <text x=630 y=314 text-anchor=end style="fill:var(--dim)">Illustration: times and sizes are real, the slopes are not</text>
+ </svg>
+ <div class=steps>
+  <div data-u="2"><b>02:00 The export starts</b>Writes about 40 GB of temporary files to <code>/data/tmp</code>.</div>
+  <div class=bad data-u="3"><b>02:05 The backup starts</b>Same disk. It needs 25 GB, and only 50 GB were free for both.</div>
+  <div data-u="4"><b>02:40 The export cleans up</b>By morning the disk looks fine.</div>
+  <small data-u="5">Sizes come from the logs of the last three nights. Not confirmed by running both jobs together.</small>
+ </div>
+</div>
+<div class=fix>
+ <div data-u="7"><b>Start the backup at 03:00</b><br>One line in <code>jobs.yaml</code>. Nothing else changes.</div>
+ <div data-u="8"><b>Or move the export to <code>/scratch</code></b><br>200 GB free. Safer if it grows, but it needs a restart.</div>
+</div>

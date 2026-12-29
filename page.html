@@ -1,0 +1,153 @@
+<!doctype html><html lang=uk><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Screen</title>
+<link rel=icon href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='4' fill='%23ffd166'/><rect x='3' y='4' width='10' height='7' rx='1' fill='%23161616'/></svg>">
+<style>
+*{box-sizing:border-box;min-width:0;margin:0}html,body{height:100%}
+body{background:#161616;color:#f2f2f2;font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr) auto}
+nav{grid-column:1/-1;display:flex;gap:12px;padding:10px 18px 0;border-bottom:1px solid #333;align-items:stretch;min-height:61px}#tabs{flex:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}#gear{flex:none;display:flex;gap:9px;align-items:center;border-radius:9px 9px 0 0;background:none;color:#b9b9b9}#gear:hover{background:#2b2b2b}#gear.sel{background:#333;color:#fff}
+#sw{display:flex;background:#2b2b2b;border-radius:8px;padding:3px}#sw button{padding:5px 13px;border-radius:6px;background:none;color:#b9b9b9}#sw button[aria-pressed=true]{background:#f2f2f2;color:#111}#sw button:disabled{opacity:1}
+#set{grid-column:1/-1;grid-row:2/-1;overflow:auto;padding:34px max(34px,calc(50% - 470px)) 40px}#set h2{font-size:22px;line-height:1.3;margin-bottom:4px}#set p{color:#b9b9b9;max-width:640px}#set label{display:flex;gap:13px;align-items:flex-start;cursor:pointer;margin-bottom:34px}#auto{appearance:none;flex:none;width:46px;height:27px;border-radius:14px;background:#4a4a4a;position:relative;margin-top:2px;cursor:pointer}#auto:before{content:'';position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:left .15s}#auto:checked{background:#3f9d6b}#auto:checked:before{left:22px}
+#find{font:inherit;color:#f2f2f2;background:#2b2b2b;border:0;border-radius:8px;padding:9px 14px;width:min(100%,340px);margin:14px 0}#find::placeholder{color:#a9a9a9}#langs{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px}#langs button{text-align:left;line-height:1.3;padding:9px 14px}#langs small{display:block;font-size:14px;color:#a9a9a9}#langs button[aria-pressed=true] small{color:#444}
+.tab{flex:0 1 270px;min-width:130px;display:flex;align-items:center;border-radius:9px 9px 0 0;background:#1f1f1f;color:#b9b9b9}
+.tab:hover{background:#2b2b2b}.tab.sel{background:#333;color:#fff}
+.tab button{background:none;color:inherit;padding:7px 4px 7px 13px;border-radius:9px 9px 0 0}
+.tab .go{flex:1;display:flex;gap:10px;align-items:center;text-align:left}.tab .go span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600;line-height:1.25}
+.tab small{display:block;font-size:13px;font-weight:400;color:#a9a9a9;overflow:hidden;text-overflow:ellipsis}
+.tab .x{padding:4px 11px;font-size:17px;color:#999}.tab .x:hover{color:#fff}
+.dot{width:12px;height:12px;border-radius:50%;background:#666;flex:none}.dot.busy{background:#8fb4ff;animation:b 1.2s infinite}.dot.new{background:#6fcf97}.dot.asks{background:#ffd166;border-radius:3px}
+@keyframes b{50%{opacity:.25}}
+header{grid-column:1/-1;display:flex;gap:12px;align-items:center;padding:12px 18px}#st{flex:1;display:flex;gap:11px;align-items:center}#msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button,select{font:inherit;color:#f2f2f2;background:#2b2b2b;border:0;border-radius:8px;padding:8px 13px;cursor:pointer}button:hover{background:#3b3b3b}button:disabled{opacity:.35}:focus-visible{outline:2px solid #8fb4ff;outline-offset:-2px}button[aria-pressed=true]{background:#f2f2f2;color:#111}
+main{padding:0 18px 14px;position:relative}iframe{width:100%;height:100%;border:0;border-radius:10px}#raw{height:100%;overflow:auto;background:#222;border-radius:10px;padding:34px max(34px,calc(50% - 380px));font-size:19px}
+aside{width:400px;overflow:auto;padding:0 18px 14px 2px;font-size:15px}.u{padding:4px 8px;border-radius:5px;margin:4px 0;overflow-wrap:anywhere}.li{padding-left:20px}.li2{padding-left:38px}.head{font-weight:650}.code{font:14px ui-monospace,Menlo,monospace;white-space:pre-wrap}.on{background:#3a4a7a}code{font:.88em ui-monospace,Menlo,monospace;color:#bcd}
+#q{grid-column:1/-1;background:#ffd166;color:#221a00;padding:18px 24px 20px;border-top:6px solid #f2a900}#q p{font-size:23px;line-height:1.25;font-weight:650}#q h2{font-size:16px;font-weight:600;margin-bottom:3px}#ops{display:flex;gap:12px;margin-top:13px;flex-wrap:wrap}#ops button{flex:1 1 220px;text-align:left;background:#fff;color:#221a00;padding:11px 15px;font-size:16px;line-height:1.35}#ops button:hover{background:#fff6dd}#ops b{display:block;font-size:18px}#ops .r{box-shadow:inset 0 0 0 3px #221a00}#ops em{font-style:normal;font-size:14px;font-weight:600}#q small{display:block;font-size:15px;margin-top:9px}
+[hidden]{display:none!important}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<nav><div id=tabs></div><button id=gear><svg width=18 height=18 viewBox="0 0 18 18" fill=none stroke=currentColor stroke-width=1.8 stroke-linecap=round aria-hidden=true><path d="M2 5h7M14 5h2M2 13h2M9 13h7"/><circle cx=11.5 cy=5 r=2.3 /><circle cx=6.5 cy=13 r=2.3 /></svg><span></span></button></nav>
+<header><div id=st><i id=dot class=dot></i><span id=msg role=status></span></div><button id=prev aria-label="Previous">←</button><button id=next aria-label="Next">→</button><button id=latest hidden></button><div id=sw role=group><button data-t=0></button><button data-t=1></button></div><button id=source aria-pressed=false></button></header>
+<main><iframe id=scene sandbox=allow-scripts title="The answer, drawn" hidden></iframe><div id=raw></div></main><aside id=text hidden></aside>
+<section id=set hidden><label><input type=checkbox role=switch id=auto><span><h2 id=autoh></h2><p id=autop></p></span></label><h2 id=langh></h2><p id=langp></p><input type=search id=find autocomplete=off><div id=langs></div></section>
+<section id=q hidden><h2 id=qh></h2><p id=qa></p><div id=ops></div><small id=qn></small></section>
+<script>{
+const $=i=>document.getElementById(i);
+const W={
+uk:{work:'Агент працює: ',tr:'Перекладаю… поки що показую наявну версію',tro:'Переклад не готовий: малювальник не працює',draw:'Малюю відповідь…',live:'Остання відповідь',old:'Попередня відповідь',off:'Малювальник не працює, показую текст. Щоб запустити: /screen у терміналі цієї сесії',go:'До останньої',src:'Текст',ask:'Агент чекає на вашу відповідь',rec:'Агент радить',copy:'Натисніть варіант, щоб скопіювати відповідь, і вставте її в термінал.',no:'Браузер не дав скопіювати. Відповідь:',ok:'Скопійовано. Вставте в термінал.',none:'Відповідей ще немає.',empty:'Немає відкритих сесій. Введіть /screen у терміналі сесії, і вона з’явиться тут.',lost:'Немає зв’язку із сервером, пробую знову…',close:'Закрити вкладку',orig:'Оригінал',native:'Ця відповідь уже цією мовою',gear:'Налаштування',auto:'Перекладати автоматично',autop:'Нові відповіді одразу малюються вашою мовою. Якщо вимкнено, вони з’являються мовою оригіналу, а перекласти можна перемикачем у вкладці. Зміна діє на всі вкладки.',lang:'Моя мова',langp:'Нею перекладаються відповіді в усіх вкладках. Уже готові переклади зберігаються.',find:'Знайти мову',nolang:'Такої мови в списку немає.',s:{busy:'працює',asks:'чекає на вас',new:'нова відповідь'}},
+en:{work:'Agent is working: ',tr:'Translating… showing the version I have',tro:'Not translated: the drawer is not running',draw:'Drawing the answer…',live:'Latest answer',old:'Earlier answer',off:"The drawer is not running; showing the text. To start it: /screen in this session's terminal",go:'Back to latest',src:'Text',ask:'The agent is waiting for your answer',rec:'Agent recommends',copy:'Click an option to copy the reply, then paste it in the terminal.',no:'The browser refused to copy. The reply:',ok:'Copied. Paste it in the terminal.',none:'No answers yet.',empty:'No open sessions. Type /screen in a session’s terminal and it appears here.',lost:'No connection to the server, trying again…',close:'Close tab',orig:'Original',native:'This answer is already in this language',gear:'Settings',auto:'Translate automatically',autop:'New answers are drawn in your language straight away. When off, they appear in their original language and you translate them with the switch in the tab. A change applies to every tab.',lang:'My language',langp:'Answers in every tab are translated to it. Finished translations are kept.',find:'Find a language',nolang:'That language is not in the list.',s:{busy:'working',asks:'needs you',new:'new answer'}}};
+const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+let tabs=null,code=null,prefs=null,languages=[];
+let id=decodeURIComponent(location.hash.slice(1))||store.get('tab',null);   // the session shown
+let view=null;                       // {id, rev, turns} of that session, as last loaded
+let cur=null,drawnKey='';            // the turn on the page
+const at={};                         // session: the earlier turn being looked at
+const seen=store.get('seen',{});     // session: the latest answer (and drawing) looked at
+let w=W.uk,wanted='';
+
+const tab=()=>tabs&&tabs.find(t=>t.id==id);
+const post=(what,body)=>fetch(`/s/${id}/${what}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const md=t=>esc(t).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1');
+const text=u=>u.map(([k,t,h],n)=>`<div dir=auto class="u ${k}${h?' head':''}" data-n=${n}>${k=='code'?esc(t):k=='tr'||k=='th'?md(t.replace(/^\||\|$/g,'').replace(/\|/g,' · ')):md(t)}</div>`).join('');
+
+// ---- tabs
+const mark=t=>t.asks?'asks':t.working?'busy':t.latest!=null&&seen[t.id]!==t.latest?'new':'';
+const drawTabs=()=>{
+  const nav=$('tabs');$('gear').lastChild.textContent=w.gear;$('gear').classList.toggle('sel',id=='settings');$('gear').setAttribute('aria-current',id=='settings');
+  const have=new Map([...nav.children].map(e=>[e.dataset.id,e]));
+  tabs.forEach((t,i)=>{
+    let e=have.get(t.id);have.delete(t.id);
+    if(!e){e=document.createElement('div');e.className='tab';e.dataset.id=t.id;e.innerHTML='<button class=go><i class=dot></i><span></span></button><button class=x>×</button>';
+      e.querySelector('.go').onclick=()=>pick(t.id);
+      e.querySelector('.x').onclick=()=>fetch(`/s/${t.id}/close`,{method:'POST'})}
+    if(nav.children[i]!==e)nav.insertBefore(e,nav.children[i]||null);
+    const m=mark(t),go=e.querySelector('.go');
+    e.classList.toggle('sel',t.id==id);go.setAttribute('aria-current',t.id==id);
+    e.querySelector('.dot').className='dot '+m;
+    const label=esc(t.title||t.id.slice(0,8))+`<small>${esc(t.project)}${m?' · '+w.s[m]:''}</small>`,span=go.lastChild;
+    if(span.innerHTML!=label)span.innerHTML=label;
+    go.title=t.title;e.querySelector('.x').title=w.close;e.querySelector('.x').setAttribute('aria-label',w.close+': '+t.title)});
+  have.forEach(e=>e.remove());
+  const calls=tabs.filter(t=>t.asks||mark(t)=='new').length;document.title=(calls?`(${calls}) `:'')+'Screen'};
+const pick=x=>{id=x;store.set('tab',x);history.replaceState(null,'','#'+x);refresh();
+  const e=$('tabs').querySelector('.sel');if(e)e.scrollIntoView({block:'nearest',inline:'nearest'})};
+
+// ---- the session shown
+const list=()=>view.turns.filter(t=>!t.skipped),last=()=>{const l=list();return l.length?l[l.length-1].n:null};
+const ask=c=>{
+  let q=c&&c.question;
+  if(c&&!q&&c.ask&&c.ask.length)q={ask:c.ask.map(x=>x.question).join(' '),options:c.ask.length==1?c.ask[0].options.map(o=>({label:o.label,detail:o.description})):[]};
+  const on=q&&q.ask&&c.n==last()&&!tab().working;$('q').hidden=!on;if(!on)return;
+  $('qh').textContent=w.ask;$('qa').innerHTML=md(q.ask);const O=q.options||[];
+  $('ops').innerHTML=O.map((o,i)=>`<button data-i=${i} class="${o.recommended?'r':''}">${o.recommended?`<em>${w.rec}</em>`:''}<b>${md(o.label)}</b>${md(o.detail||'')}</button>`).join('');
+  $('qn').textContent=O.length?w.copy:'';
+  $('ops').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=O[b.dataset.i].reply||O[b.dataset.i].label;navigator.clipboard.writeText(t).then(()=>$('qn').textContent=w.ok+' «'+t+'»',()=>$('qn').textContent=w.no+' '+t)}};
+const status=()=>{
+  const t=tab(),n=last(),v=view.turns.find(x=>x.n==(at[id]??n)),l=view.turns.find(x=>x.n==n);
+  const undrawn=l&&!l.shown,translating=v&&v.shown&&!v.ready;
+  $('dot').className='dot '+(t.working||(undrawn||translating)&&t.drawer?'busy':at[id]==null&&n!=null?'new':'');
+  $('msg').textContent=translating?(t.drawer?w.tr:w.tro):at[id]!=null?w.old:t.working?w.work+t.prompt:undrawn?(t.drawer?w.draw:w.off):n==null?'':w.live+(cur?': '+cur.prompt:'');
+  $('latest').hidden=at[id]==null;
+  const[o,m]=$('sw').children;o.textContent=w.orig;m.textContent=own();o.setAttribute('aria-pressed',!t.translated);m.setAttribute('aria-pressed',t.translated);
+  $('sw').title=v&&v.native?w.native:'';
+  // an answer shown in another language than asked for: have it drawn, unless the drawer already will
+  if(translating&&t.drawer&&at[id]!=null){const k=[id,v.n,v.language].join();if(k!=wanted){wanted=k;const turn=v.n;setTimeout(()=>{if(wanted==k)post('view',{turn})},500)}}else if(!translating)wanted='';
+  const L=list().map(x=>x.n),i=L.indexOf(at[id]??n);$('prev').disabled=i<=0;$('next').disabled=i<0||i>=L.length-1};
+const show=async()=>{
+  const mine=id,n=at[id]??last();
+  if(n==null){cur=null;drawnKey='';$('scene').hidden=true;$('raw').hidden=false;$('raw').textContent=w.none;$('text').innerHTML='';ask(null);return status()}
+  const t=view.turns.find(x=>x.n==n),key=[id,n,t.shown,t.ready,t.language].join();
+  if(key!=drawnKey){
+    const r=await fetch(`/s/${mine}/turns/${n}`);if(!r.ok||mine!=id||n!=(at[id]??last()))return;
+    const c=await r.json();if(mine!=id)return;
+    const other=!cur||cur.n!=n||cur.id!=mine;cur=Object.assign(c,{id:mine});drawnKey=key;
+    $('scene').hidden=!c.doc;$('raw').hidden=!!c.doc;
+    if(c.doc)$('scene').srcdoc=c.doc;else{$('raw').innerHTML=text(c.units);if(other)$('raw').scrollTop=0}
+    $('text').innerHTML=text(c.units)}
+  ask(cur);status()};
+const refresh=async()=>{
+  if(!tabs)return;
+  const inSettings=id=='settings';$('set').hidden=!inSettings;document.querySelector('header').hidden=document.querySelector('main').hidden=inSettings;
+  if(inSettings){view=cur=null;drawnKey='';$('q').hidden=$('text').hidden=true;$('source').setAttribute('aria-pressed',false);drawTabs();return drawSettings()}
+  if(!tab()&&tabs.length)id=tabs[tabs.length-1].id;
+  const t=tab();
+  for(const e of['prev','next','sw','source'])$(e).hidden=!t;
+  if(!t){view=cur=null;drawnKey='';drawTabs();$('q').hidden=$('scene').hidden=$('latest').hidden=true;$('raw').hidden=false;$('raw').textContent=w.empty;$('msg').textContent='';$('dot').className='dot';return}
+  $('latest').textContent=w.go;$('source').textContent=w.src;
+  if(document.visibilityState=='visible'&&seen[t.id]!==t.latest){seen[t.id]=t.latest;store.set('seen',seen)}
+  drawTabs();
+  if(!view||view.id!=t.id||view.rev!=t.rev){
+    const r=await fetch(`/s/${t.id}/turns`);if(!r.ok)return;const turns=await r.json();
+    if(t.id!=id)return;view={id:t.id,rev:t.rev,turns}}
+  await show()};
+
+// ---- settings
+const own=()=>(languages.find(l=>l[0]==prefs.language)||['','',prefs.language])[2];
+const save=x=>fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({language:prefs.language,auto:prefs.auto,...x})});
+const drawSettings=()=>{
+  $('autoh').textContent=w.auto;$('autop').textContent=w.autop;$('langh').textContent=w.lang+': '+own();$('langp').textContent=w.langp;$('find').placeholder=w.find;$('find').setAttribute('aria-label',w.find);$('auto').checked=prefs.auto;
+  const f=$('find').value.trim().toLowerCase(),L=languages.filter(l=>!f||l.some(x=>x.toLowerCase().includes(f)));
+  $('langs').innerHTML=L.map(([c,en,name])=>`<button data-c="${c}" aria-pressed=${c==prefs.language}>${esc(name)}<small>${esc(en)}</small></button>`).join('')||`<p>${w.nolang}</p>`};
+$('gear').onclick=()=>pick('settings');$('find').oninput=drawSettings;
+$('auto').onchange=()=>save({auto:$('auto').checked});
+$('langs').onclick=e=>{const b=e.target.closest('button');if(b)save({language:b.dataset.c})};
+$('sw').onclick=e=>{const b=e.target.closest('button');if(b)post('view',{translated:b.dataset.t=='1',turn:at[id]??last()})};
+
+// ---- pushed by the server
+const connect=()=>{
+  const es=new EventSource('/events');
+  es.onmessage=e=>{const m=JSON.parse(e.data);
+    if(code&&code!=m.code)return location.reload();
+    code=m.code;tabs=m.tabs;prefs=m.settings;w=W[prefs.language]||W.en;document.documentElement.lang=prefs.language=='uk'?'uk':'en';
+    if(m.focus)pick(m.focus);else refresh()};
+  es.onerror=()=>{$('msg').textContent=w.lost;$('dot').className='dot';
+    if(es.readyState==2){es.close();setTimeout(connect,1000)}}};
+
+const step=d=>{if(!view)return;const L=list().map(x=>x.n),i=L.indexOf(at[id]??last())+d;if(i<0||i>=L.length)return;if(i==L.length-1)delete at[id];else at[id]=L[i];show()};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('latest').onclick=()=>{delete at[id];show()};
+$('source').onclick=()=>{$('text').hidden=!$('text').hidden;$('source').setAttribute('aria-pressed',!$('text').hidden)};
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'||e.metaKey||e.altKey||e.ctrlKey)return;if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});
+addEventListener('visibilitychange',()=>refresh());
+addEventListener('hashchange',()=>pick(decodeURIComponent(location.hash.slice(1))));
+const lit=u=>$('scene').contentWindow&&$('scene').contentWindow.postMessage({light:u},'*');
+$('text').onmouseover=e=>{const u=e.target.closest('.u');lit(u?+u.dataset.n:null)};$('text').onmouseleave=()=>lit(null);
+addEventListener('message',e=>{if(e.source!=$('scene').contentWindow||!Array.isArray(e.data.hover)||$('text').hidden)return;let x;$('text').querySelectorAll('.u').forEach(u=>{const on=e.data.hover.includes(+u.dataset.n);u.classList.toggle('on',on);if(on&&!x)x=u});if(x)x.scrollIntoView({block:'nearest'})});
+fetch('/languages').then(r=>r.json()).then(l=>{languages=l;connect()})}</script></html>

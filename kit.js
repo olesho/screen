@@ -1,0 +1,5 @@
+{const s=document.getElementById('s'),fit=()=>{const tall=s.offsetHeight>720;document.documentElement.style.overflowY=tall&&s.offsetHeight*innerWidth/1280>innerHeight+1?'auto':'hidden';const iw=document.documentElement.clientWidth,k=tall?Math.min(iw/1280,1.3):Math.min(innerWidth/1280,innerHeight/720);s.style.transform=`translate(${((tall?iw:innerWidth)-1280*k)/2}px,${tall?0:(innerHeight-720*k)/2}px) scale(${k})`};addEventListener('resize',fit);new ResizeObserver(fit).observe(document.documentElement);fit();document.documentElement.style.background=getComputedStyle(s).backgroundColor;document.body.style.background='transparent';
+const els=[...document.querySelectorAll('[data-u]')];
+addEventListener('mouseover',e=>{const t=e.target.closest&&e.target.closest('[data-u]');parent.postMessage({hover:t?t.dataset.u.split(' ').map(Number):[]},'*')});
+document.addEventListener('mouseleave',()=>parent.postMessage({hover:[]},'*'));
+addEventListener('message',e=>{const u=e.data.light;let n=0;els.forEach(x=>{const on=u!=null&&x.dataset.u.split(' ').includes(String(u));x.classList.toggle('on',on);n+=on});s.classList.toggle('lit',n>0)});}

@@ -1,0 +1,5 @@
+{"ask": "Move the nightly backup from 02:05 to 03:00, so it no longer shares the disk with the image export?", "units": [9],
+ "options": [
+  {"label": "Yes, move it to 03:00", "detail": "One line in `jobs.yaml`. Nothing else changes.", "reply": "Yes, move the backup to 03:00.", "recommended": true},
+  {"label": "Move the export to `/scratch`", "detail": "200 GB free there. Safer if the export grows; the export needs a restart.", "reply": "No, move the export's files to /scratch instead."}
+ ]}
