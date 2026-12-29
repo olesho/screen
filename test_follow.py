@@ -1,7 +1,7 @@
 """python3 test_follow.py: the follower on a made-up transcript."""
 import json,os,tempfile
 d=tempfile.mkdtemp();os.environ['SCREEN_SESSIONS']=d
-import store,screen,follow
+import store,follow,draw
 s=store.Session('x');os.makedirs(s.path('turns'));p=d+'/t.jsonl';open(p,'w').close();f=follow.Follow(s,p);f.poll();f.first=False;k=0
 def put(typ,content,stop=None,**x):
     global k;k+=1
@@ -47,7 +47,7 @@ put('user','<system-reminder>Agent "Draw answers for the screen" finished</syste
 put('user','next');end('Next answer 2');m=s.turns()[-1];n=m-1
 # one an older version drew is hidden, the answer before it is drawn, and numbers are not reused
 f.mute(A(m)['key']);open(s.turn_path(n,'skipped'),'w').close()
-assert s.turns()[-1]==n and screen.todo(s)['turn']==n
+assert s.turns()[-1]==n and draw.todo(s)==(n,'uk')
 put('user','more');end('More');assert s.turns()[-1]==m+1
 # titles, and answers given while the server was down
 put('ai-title',None);f.line(dict(type='ai-title',aiTitle='A'));assert f.title=='A'

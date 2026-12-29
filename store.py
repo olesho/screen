@@ -1,13 +1,13 @@
 """What is on disk: sessions/<id>/ with its answers, drawings and small flag files.
 
-The server and each session's drawer share only these files:
+The server and each drawing's process share only these files:
   open            the session has a tab
-  drawer.json     the number of the drawer in charge; an earlier one stops
-  alive           touched while a drawer waits or draws
+  transcript      where its transcript is, when the hook said so
   changed         touched when a drawing or a flag changed: the server pushes it to the page
   focus           touched when the session joins: the page turns to its tab
   view.json       translated: this tab's own choice, if any; turn: an earlier turn asked for
   turns/NNNN/     answer.json, then per language scene, question, shot, shown…
+                  and drawer: what the process that drew it said
 sessions/settings.json holds the language and whether answers are translated to it by themselves.
 """
 import json
@@ -104,13 +104,6 @@ class Session:
 
     def has(self, name):
         return os.path.exists(self.path(name))
-
-    def drawing(self):
-        """Is a drawer at work or waiting? It touches alive every second while it waits."""
-        return time.time() - mtime(self.path('alive')) < 300
-
-    def drawer(self):
-        return read_json(self.path('drawer.json'), 0)
 
     # turns
     def turn_path(self, n, name=''):

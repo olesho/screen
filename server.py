@@ -10,15 +10,19 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from draw import Drawer
 from follow import Follow
 from languages import ALL, NAMES
 from store import HERE, SESSIONS, SETTINGS, Session, change_settings, mtime, read, settings, write_json
 
 TICK = .2
-CODE = hashlib.sha256(b''.join(open(os.path.join(HERE, f), 'rb').read() for f in ('server.py', 'store.py', 'follow.py', 'languages.py', 'page.html'))).hexdigest()[:12]
+CODE = hashlib.sha256(b''.join(open(os.path.join(HERE, f), 'rb').read() for f in ('server.py', 'store.py', 'follow.py', 'draw.py', 'languages.py', 'page.html'))).hexdigest()[:12]
 
 
 def transcript(id):
+    given = read(Session(id).path('transcript'))
+    if given:   # a new session has no transcript yet: it will be there
+        return given
     found = glob.glob(os.path.expanduser(f'~/.claude/projects/*/{id}.jsonl'))
     return found[0] if found else None
 
@@ -51,18 +55,19 @@ class Hub(threading.Thread):
                 if not path:
                     continue
                 s = Session(id)
-                tab = self.tabs[id] = dict(session=s, follow=Follow(s, path), joined=mtime(s.path('open')), seen=None, rev=0,
+                tab = self.tabs[id] = dict(session=s, follow=Follow(s, path), drawer=Drawer(s), joined=mtime(s.path('open')), seen=None, rev=0,
                                           # a session found on the first look was there before this server
                                           focus=0 if self.looked else mtime(s.path('focus')))
-            s, f = tab['session'], tab['follow']
+            s, f, d = tab['session'], tab['follow'], tab['drawer']
             try:
                 f.poll()
-                now = (f.pos, mtime(s.path('changed')), s.drawing(), f.busy(), self.settings_at)
+                now = (f.pos, mtime(s.path('changed')), d.busy, d.problem, f.busy(), self.settings_at)
                 if now != tab['seen']:
-                    tab['seen'] = now
+                    d.look()
+                    tab['seen'] = (*now[:2], d.busy, d.problem, *now[4:])
                     turns = s.turns()
                     info = dict(id=id, title=f.title or f.prompt[:60], project=f.project, prompt=f.prompt[:400], working=f.busy(),
-                                drawer=s.drawing(), translated=s.translated(), settings=self.settings_at, latest=turns[-1] if turns else None,
+                                drawing=d.busy, problem=d.problem, translated=s.translated(), settings=self.settings_at, latest=turns[-1] if turns else None,
                                 asks=not f.busy() and s.asks(), drawn=mtime(s.path('changed')))
                     if info != {k: v for k, v in tab.get('info', {}).items() if k != 'rev'}:
                         tab['rev'] += 1
@@ -73,7 +78,7 @@ class Hub(threading.Thread):
                     tab['focus'], focus, changed = at, id, True
             except (OSError, ValueError, KeyError, TypeError) as e:
                 print(f'{id}: {type(e).__name__}: {e}', file=sys.stderr, flush=True)
-                tab.setdefault('info', dict(id=id, title='', project='', prompt='', working=False, drawer=False,
+                tab.setdefault('info', dict(id=id, title='', project='', prompt='', working=False, drawing=False, problem=None,
                                             translated=False, latest=None, asks=False, drawn=0, rev=0))
         return changed, focus
 
@@ -173,7 +178,7 @@ def serve(port, url):
         def do_POST(self):
             size = int(self.headers.get('Content-Length') or 0)
             body = self.rfile.read(min(size, 1000))
-            m = re.fullmatch(r'/s/([\w-]+)/(view|close)', self.path)
+            m = re.fullmatch(r'/s/([\w-]+)/(view|close|retry)', self.path)
             if not self.allowed() or self.headers.get('Origin') not in {'http://' + h for h in hosts} or size > 1000:
                 return self.reply(403, {})
             s = m and self.session(m[1])
@@ -181,6 +186,9 @@ def serve(port, url):
                 return self.reply(404, {})
             if s and m[2] == 'close':
                 s.drop('open')
+                return self.reply(200, {})
+            if s and m[2] == 'retry':
+                hub.tabs[s.id]['drawer'].retry()
                 return self.reply(200, {})
             try:
                 asked = json.loads(body)

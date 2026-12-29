@@ -1,8 +1,8 @@
 # Screen
 
 Shows the answers of your Claude Code sessions as drawn screens, live on one page
-in the browser, a tab per session. Each final answer is drawn by a background
-subagent as a picture you grasp at a glance, translated to your language if you want.
+in the browser, a tab per session. Each final answer is drawn by a
+separate Claude process as a picture you grasp at a glance, translated to your language if you want.
 
 ## Install
 
@@ -10,16 +10,30 @@ Needs Python 3.9 or newer (no packages) and Google Chrome or Chromium, which
 checks each drawing. Used on macOS; Linux is untested.
 
     git clone https://github.com/olesho/screen
-    ln -s "$PWD/screen/skill" ~/.claude/skills/screen
+    python3 screen/screen.py install
+
+That links the `/screen` skill into `~/.claude/skills` and adds one hook to
+`~/.claude/settings.json` (the file as it was is kept beside it, as
+`settings.json.before-screen`). `uninstall` takes both out again.
 
 Then type `/screen` in a Claude Code session. It starts the page's server at
-http://127.0.0.1:7650, opens the page and adds the session. Say "stop the screen"
-there, or close the tab, to remove it. The drawings are kept.
+http://127.0.0.1:7650, opens the page and adds the session, with its last answer.
+The hook does it before Claude sees the command, so Claude takes no turn and writes
+nothing; Claude Code itself shows a two-line notice with the page's address, titled
+"operation blocked by hook". `/screen stop`, or closing the tab, removes the session.
+The drawings are kept.
+
+To update: `git pull`, `python3 screen.py install`, and restart the server
+(`pkill -f "screen.py serve"`; the next `/screen` starts it).
 
 - **Settings**, on the page: your language, and whether answers are translated to it
   by themselves. Each session's tab switches between the original and your language.
-- **Tokens**: the subagent draws every answer, and while it waits it takes a small
-  turn every 2.5 minutes, for up to 12 hours after the last answer. Close the tabs you don't use.
+- **Tokens**: each drawing is one run of `claude -p` with your Claude Code login, about
+  half a minute long, and so is each translation. Nothing runs between answers.
+  Every new answer of an open tab is drawn: close the tabs you don't use.
+- **What a drawing may do**: read this folder, write its own answer's files and run the
+  two commands that check and show it. Your settings, hooks, skills and MCP servers are
+  left out of it.
 - **Privacy**: the server listens on 127.0.0.1. Everything it shows is in `sessions/`,
   which git ignores: it holds your answers, so don't publish it.
 
@@ -32,26 +46,24 @@ Optional. The server reads these when it starts:
   proxy that sets that header itself, as Caddy does.
 - `SCREEN_START`: the command that starts the server through your process manager;
   `/screen` runs it when the server is down.
-- `SCREEN_CHROME` (for the subagent): the path of Chrome, if it isn't found.
+- `SCREEN_CLAUDE`, `SCREEN_CHROME`: the paths of `claude` and Chrome, if they aren't found.
+- `SCREEN_MODEL`: the model that draws; `sonnet` if not set.
 
 After a change to the code, restart the server; open pages reload themselves.
 
 ## Files
 
-- `screen.py`: the commands. `serve` is the server; `join` and `close` are the
-  skill's; `wait`, `check` and `show` are the drawer's (the subagent's).
+- `screen.py`: the commands. `serve` is the server; `install` sets up `/screen`,
+  `hook` is what it runs; `check` and `show` are for the process that draws.
 - `server.py`: follows the transcript of every open session and pushes changes to
   the page (server-sent events, about 0.2 s). `page.html`: the page.
+- `draw.py`: starts a `claude -p` for each drawing, two at once at most.
 - `follow.py`: reads a transcript. `store.py`: what is on disk, all the server and
-  the drawers share. `check.py`: checks a drawing. `languages.py`: the languages.
-- `GUIDE.md`: how the drawer works and draws. `kit.css`, `kit.js`: the base of every
+  the drawings share. `check.py`: checks a drawing. `languages.py`: the languages.
+- `GUIDE.md`: what the drawing process is told. `kit.css`, `kit.js`: the base of every
   drawing. `example/`: a made-up answer and its drawing.
-- `skill/`: the `/screen` skill.
+- `skill/`: the `/screen` skill, for when you ask in words or the hook isn't installed.
 
 Tests: `python3 test_follow.py`, `python3 test_server.py`.
-
-The drawer polls, each `wait` at most 150 seconds, because Claude Code moves a longer
-command to the background, and a subagent that ends its turn to sleep wakes the
-session it watches.
 
 MIT license.

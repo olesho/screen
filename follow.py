@@ -49,7 +49,7 @@ def units(answer):
     return out
 
 
-DRAWER = 'Draw answers for the screen'   # the drawing agent's description, as the skill gives it
+DRAWER = 'Draw answers for the screen'   # an older version's drawing agent, a subagent of the session
 INSERTED = ('Base directory for this skill', '[SYSTEM NOTIFICATION', 'Another Claude session sent', 'Stop hook feedback', 'Caveat')
 TAGGED = re.compile(r'<(task-notification|system-reminder|agent-message)\b.*?</\1>', re.S)
 
@@ -140,6 +140,8 @@ class Follow:
 
     def poll(self):
         """Read what was added. Returns whether anything was."""
+        if not os.path.exists(self.path):
+            return False
         size = os.path.getsize(self.path)
         if size < self.pos:
             self.pos = 0

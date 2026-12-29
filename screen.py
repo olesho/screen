@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Screen: Claude Code sessions' answers as drawn screens, a tab each on one page.
   serve                    the page's server (port $PORT, address $SCREEN_URL); runs all the time
-  join                     give a session its tab and become its drawer: prints the page and a drawer number;
-                           starts the server if it is not running
-  close                    take the tab away and end the drawer; the drawings are kept
-  status                   is the session on the page, is anyone drawing
-  wait [--timeout 150]     print the next answer to draw, as JSON
+  install, uninstall       the /screen command: link the skill, add the hook to Claude Code's settings
+  hook                     what that hook runs: join or close, with nothing left for Claude to do
+  join                     give a session its tab; starts the server if it is not running
+  close                    take the tab away; the drawings are kept
+  status                   is the session on the page
   check N LANG             check turn N's scene and question in LANG, write its shot
   show N LANG              put turn N on the page (refused while check finds errors)
-All but serve take --session ID (default $CLAUDE_CODE_SESSION_ID)."""
+All but serve, install, uninstall and hook take --session ID (default $CLAUDE_CODE_SESSION_ID)."""
 import argparse
 import json
 import os
+import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -19,9 +21,7 @@ import urllib.request
 import webbrowser
 
 import store
-from store import LANGS, Session, mtime, read_json, write_json
-
-IDLE = 12 * 3600   # each wait costs the drawer a turn, so it gives up in the end
+from store import LANGS, Session, read_json, write_json
 
 
 def health():
@@ -56,22 +56,16 @@ def start_server():
     sys.exit("the screen's server did not start" + ('' if where.get('start') else ': see sessions/server.log'))
 
 
-def join(s, o):
+def join(s, open_page=True):
+    """Gives the session its tab. Returns the page's address."""
     from server import transcript
     if not transcript(s.id):
         sys.exit(f'no transcript of session {s.id}')
     start_server()
     os.makedirs(s.path('turns'), exist_ok=True)
-    write_json(s.path('drawer.json'), s.drawer() + 1)
-    for n in s.turns():   # drafts of a drawer that was cut off
-        for lang in LANGS:
-            if not s.shown(n, lang):
-                for name in ('scene.%s.html', 'question.%s.json', 'checks.%s.json', 'height.%s.json'):
-                    if os.path.exists(s.turn_path(n, name % lang)):
-                        os.remove(s.turn_path(n, name % lang))
     if not s.has('open'):
         s.touch('open')
-    for name in ('alive', 'changed', 'focus'):
+    for name in ('changed', 'focus'):
         s.touch(name)
     for _ in range(100):
         up = health()
@@ -80,75 +74,67 @@ def join(s, o):
         time.sleep(.1)
     else:
         sys.exit('the server did not take the session')
-    if not up['viewers'] and not o.no_open:
+    if not up['viewers'] and open_page:
         webbrowser.open(up['url'] + '#' + s.id)
-    print(json.dumps(dict(page=up['url'], drawer=s.drawer(), guide=os.path.join(store.HERE, 'GUIDE.md'))))
+    return up['url']
 
 
-def todo(s, who=''):
-    """The next drawing to make: the latest answer, else an earlier one asked for in another language."""
-    turns = s.turns()
-    if not turns:
-        return None
-    n = turns[-1]
-    if os.path.exists(s.turn_path(n, 'skipped')):
-        os.remove(s.turn_path(n, 'skipped'))
-    if not s.ready(n):
-        for k in turns[:-1]:
-            if not s.ready(k):
-                open(s.turn_path(k, 'skipped'), 'w').close()
-    asked = s.view().get('turn')
-    for n in [n] + ([asked] if asked in turns else []):
-        lang, ready = s.want(n), s.ready(n)
-        if lang not in ready and not s.as_text(n) and not os.path.exists(s.turn_path(n, 'skipped')):
-            break
-    else:
-        return None
-    a = s.answer(n)
-    files = lambda l: dict(scene=s.turn_path(n, f'scene.{l}.html'), question=s.turn_path(n, f'question.{l}.json'))
-    old = max(ready, key=lambda k: ready[k]['at'], default=None)
-    earlier = [k for k in turns if k < n and s.ready(k)]
-    write_json(s.turn_path(n, f'started.{lang}.json'), time.time())
-    command = lambda c: f'python3 screen.py {c} {n} {lang} --session {s.id}{who}'
-    return dict(turn=n, language=LANGS[lang], write=files(lang), shot=s.turn_path(n, f'shot.{lang}.png'),
-                check=command('check'), show=command('show'), translate_from=files(old) if old else None,
-                user_prompt=a['prompt'][:1500], parts=[dict(u=i, kind=k, text=t) for i, (k, t) in enumerate(a['units'])],
-                agent_question=a['ask'],
-                previous_scene=s.turn_path(earlier[-1], f'scene.{next(iter(s.ready(earlier[-1])))}.html') if earlier and not old else None)
+def hook():
+    """Claude Code runs this when the person types /screen, before Claude sees it, and Claude never does."""
+    given = json.load(sys.stdin)
+    try:
+        s = Session(given['session_id'])
+        if (given.get('command_args') or '').strip().lower() in ('stop', 'close', 'off'):
+            s.drop('open')
+            said = 'stopped'
+        else:
+            os.makedirs(s.dir, exist_ok=True)
+            with open(s.path('transcript'), 'w') as f:
+                f.write(given['transcript_path'])
+            said = join(s)
+    except (SystemExit, Exception) as e:
+        said = f'not started: {e}'
+    print(json.dumps(dict(decision='block', reason=f'Screen: {said}', hookSpecificOutput=dict(
+        hookEventName='UserPromptExpansion', suppressOriginalPrompt=True))))
 
 
-def replaced(s, o):
-    return o.drawer is not None and o.drawer != s.drawer()
-
-
-def wait(s, o):
-    end = time.time() + o.timeout
-    while True:
-        if replaced(s, o):
-            return print('{"stop": "another drawer took over"}')
-        if not s.has('open'):
-            s.drop('alive')
-            return print('{"stop": "the screen was closed"}')
-        s.touch('alive')
-        job = todo(s, '' if o.drawer is None else f' --drawer {o.drawer}')
-        if job:
-            return print(json.dumps(job, ensure_ascii=False, indent=1))
-        if time.time() > end:
-            break
-        time.sleep(.5)
-    turns = s.turns()
-    since = max(s.answer(turns[-1])['captured'] if turns else 0, mtime(s.path('drawer.json')))
-    if time.time() - since > IDLE:
-        s.drop('alive')
-        return print('{"stop": "no new answer for 12 hours"}')
-    print('{"nothing_yet": "run wait again"}')
+def install(remove=False):
+    """Links the skill and adds the hook to Claude Code's own settings, leaving everything else there as it is."""
+    home = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude')
+    link, target = os.path.join(home, 'skills', 'screen'), os.path.join(store.HERE, 'skill')
+    if os.path.islink(link) and (remove or os.path.realpath(link) != os.path.realpath(target)):
+        os.remove(link)
+    if not remove and not os.path.lexists(link):
+        os.makedirs(os.path.dirname(link), exist_ok=True)
+        os.symlink(target, link)
+    path = os.path.realpath(os.path.join(home, 'settings.json'))
+    before = store.read(path)
+    settings = json.loads(before or '{}')
+    entries = [e for e in settings.get('hooks', {}).get('UserPromptExpansion', [])
+               if not any('screen.py' in h.get('command', '') and h['command'].endswith(' hook') for h in e.get('hooks', []))]
+    if not remove:
+        entries.append(dict(matcher='screen', hooks=[dict(
+            type='command', command=f"python3 {shlex.quote(os.path.join(store.HERE, 'screen.py'))} hook", timeout=60)]))
+    hooks = settings.setdefault('hooks', {})
+    hooks['UserPromptExpansion'] = entries
+    if not entries:
+        del hooks['UserPromptExpansion']
+    if not hooks:
+        del settings['hooks']
+    after = json.dumps(settings, ensure_ascii=False, indent=2) + '\n'
+    if json.loads(before or '{}') != settings:
+        if before is not None:
+            shutil.copy2(path, path + '.before-screen')
+        with open(path + '.tmp', 'w') as f:
+            f.write(after)
+        if before is not None:
+            shutil.copymode(path, path + '.tmp')
+        os.replace(path + '.tmp', path)
+    print('removed' if remove else 'installed: type /screen in a Claude Code session')
 
 
 def check_or_show(s, o):
     from check import check
-    if replaced(s, o):
-        sys.exit('STOP: another drawer took over; end now')
-    s.touch('alive')
     errors, notes = check(s, o.n, o.lang)
     for x in errors:
         print('ERROR', x)
@@ -171,34 +157,38 @@ def main():
     serve = sub.add_parser('serve')
     serve.add_argument('--port', type=int, default=int(os.environ.get('PORT') or 7650))
     serve.add_argument('--url', default=os.environ.get('SCREEN_URL'))
-    c = {name: sub.add_parser(name) for name in ('join', 'close', 'status', 'wait', 'check', 'show')}
+    for name in ('install', 'uninstall', 'hook'):
+        sub.add_parser(name)
+    c = {name: sub.add_parser(name) for name in ('join', 'close', 'status', 'check', 'show', 'wait')}
     for x in c.values():
         x.add_argument('--session', default=os.environ.get('CLAUDE_CODE_SESSION_ID'))
     c['join'].add_argument('--no-open', action='store_true')
-    c['wait'].add_argument('--timeout', type=float, default=150)
+    c['wait'].add_argument('rest', nargs=argparse.REMAINDER)
     for name in ('check', 'show'):
         c[name].add_argument('n', type=int)
         c[name].add_argument('lang', choices=LANGS, metavar='LANG')
-    for name in ('wait', 'check', 'show'):
-        c[name].add_argument('--drawer', type=int)
-    o = p.parse_args()
+    o, _ = p.parse_known_args()
     if o.command == 'serve':
         from server import serve
         return serve(o.port, (o.url or f'http://127.0.0.1:{o.port}').rstrip('/') + '/')
+    if o.command == 'wait':   # an older version's subagent, still asking for work
+        return print('{"stop": "the server has the answers drawn now"}')
+    if o.command == 'hook':
+        return hook()
+    if o.command in ('install', 'uninstall'):
+        return install(remove=o.command == 'uninstall')
     try:
         s = Session(o.session)
     except ValueError as e:
         sys.exit(str(e))
     if o.command == 'join':
-        join(s, o)
+        print(json.dumps(dict(page=join(s, not o.no_open))))
     elif o.command == 'close':
         s.drop('open')
         print('closed')
     elif o.command == 'status':
         up = health()
-        print(json.dumps(dict(server=bool(up), page=up['url'] if up and s.id in up['tabs'] else None, drawer=s.drawing())))
-    elif o.command == 'wait':
-        wait(s, o)
+        print(json.dumps(dict(server=bool(up), page=up['url'] if up and s.id in up['tabs'] else None)))
     else:
         check_or_show(s, o)
 
