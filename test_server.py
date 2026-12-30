@@ -215,6 +215,33 @@ try:
     flag('broken', False)
     type_screen('one')
     until(q, lambda m: tab(m, 'one')['latest'] == 3 and idle('one')(m), 20)
+    # /screen again and again, at once, and after leaving and coming back: nothing is added or drawn twice
+    before, had = len(jobs()), ask('GET', '/s/one/turns')[1]
+    many = [threading.Thread(target=type_screen, args=('one',)) for _ in range(4)]
+    for t in many:
+        t.start()
+    for t in many:
+        t.join()
+    type_screen('one', 'stop')
+    until(q, lambda m: 'one' not in [t['id'] for t in m['tabs']])
+    type_screen('one')
+    until(q, lambda m: 'one' in [t['id'] for t in m['tabs']] and idle('one')(m))
+    time.sleep(1)
+    assert len(jobs()) == before and ask('GET', '/s/one/turns')[1] == had
+    # a server stopped while drawing takes its drawing with it, and the next one draws it once
+    flag('slow', True)
+    say('one', 'assistant', 'Cut off.', 'end_turn')
+    until(q, lambda m: tab(m, 'one')['drawing'])
+    time.sleep(1)
+    server.terminate()
+    server.wait()
+    time.sleep(.5)
+    left = subprocess.run(['pgrep', '-f', fake], capture_output=True, text=True).stdout.split()
+    flag('slow', False)
+    server = start()
+    q = listen()
+    until(q, lambda m: tab(m, 'one').get('latest') == 4 and idle('one')(m), 20)
+    assert len(jobs()) == before + 2 and not left, (len(jobs()) - before, left)
     # a restarted server keeps the tabs, turns to none of them, and catches up
     server.terminate()
     server.wait()
@@ -222,7 +249,7 @@ try:
     server = start()
     q = listen()
     m = until(q, lambda m: len(m['tabs']) == 2 and tab(m, 'two')['latest'] == 7)[1]
-    assert m['focus'] is None and tab(m, 'one')['latest'] == 3
+    assert m['focus'] is None and tab(m, 'one')['latest'] == 4
     until(q, idle('two'), 20)
     # /screen typed: Claude never sees it, and its session's tab is turned to; a brand new session has no transcript yet
     said = type_screen('one')
@@ -239,7 +266,7 @@ try:
     until(q, lambda m: tab(m, 'new')['drawing'] and tab(m, 'new')['latest'] == 2)
     time.sleep(.7)
     assert type_screen('new', 'stop')['reason'] == 'Screen: stopped'
-    until(q, lambda m: [t['id'] for t in m['tabs']] == ['one', 'two'])
+    until(q, lambda m: [t['id'] for t in m['tabs']] == ['two', 'one'])
     time.sleep(1.2)
     assert not subprocess.run(['pgrep', '-f', fake], capture_output=True).stdout
     flag('slow', False)

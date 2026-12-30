@@ -6,11 +6,12 @@ import os
 import queue
 import re
 import sys
+import signal
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from draw import Drawer
+from draw import Drawer, stop_all
 from follow import Follow
 from languages import ALL, NAMES
 from store import HERE, SESSIONS, SETTINGS, Session, change_settings, mtime, read, settings, write_json
@@ -78,7 +79,7 @@ class Hub(threading.Thread):
                     tab['focus'], focus, changed = at, id, True
             except (OSError, ValueError, KeyError, TypeError) as e:
                 print(f'{id}: {type(e).__name__}: {e}', file=sys.stderr, flush=True)
-                tab.setdefault('info', dict(id=id, title='', project='', prompt='', working=False, drawing=False, problem=None,
+                tab.setdefault('info', dict(id=id, title='', project='', prompt='', working=False, drawing=False, again=False, problem=None,
                                             translated=False, latest=None, asks=False, drawn=0, rev=0))
         return changed, focus
 
@@ -216,4 +217,6 @@ def serve(port, url):
     write_json(os.path.join(SESSIONS, 'server.json'), dict(url=url, port=port, start=os.environ.get('SCREEN_START')))
     hub.start()
     print(f'{url} (127.0.0.1:{port})', flush=True)
+    for s in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(s, stop_all)
     server.serve_forever()

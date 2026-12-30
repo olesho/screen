@@ -88,6 +88,23 @@ def command(s, n):
             '--output-format', 'stream-json', '--include-partial-messages', '--verbose']
 
 
+RUNNING = set()   # the processes at work
+
+
+def stop(p):
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):   # it has ended
+        pass
+
+
+def stop_all(*_):
+    """The server ends: a drawing left running would be paid for twice, since the next server starts it anew."""
+    for p in list(RUNNING):
+        stop(p)
+    os._exit(0)
+
+
 class Drawer:
     """One session's drawings, one at a time."""
 
@@ -150,6 +167,7 @@ class Drawer:
         env.update(login()[0])   # not on the command line, where other users could read a token
         p = subprocess.Popen(command(s, n), cwd=HERE, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, text=True, start_new_session=True)
+        RUNNING.add(p)
         seen = dict(at=time.time(), tool=False, last='nothing', result={}, err='')
 
         def talk():
@@ -188,13 +206,11 @@ class Drawer:
             elif now - seen['at'] > STALL * (3 if seen['tool'] else 1):
                 stopped = f'Claude did not answer ({len(PAUSES)} tries)', False
         if stopped:
-            try:
-                os.killpg(p.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            stop(p)
         for t in threads:
             t.join(5)
         p.wait()
+        RUNNING.discard(p)
         result = seen['result']
         write_json(s.turn_path(n, f'drawer.{lang}.json'), dict(result=result, err=seen['err'], code=p.returncode, last=seen['last'],
                                                                stopped=stopped and stopped[0]))
