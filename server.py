@@ -61,13 +61,13 @@ class Hub(threading.Thread):
             s, f, d = tab['session'], tab['follow'], tab['drawer']
             try:
                 f.poll()
-                now = (f.pos, mtime(s.path('changed')), d.busy, d.problem, f.busy(), self.settings_at)
+                now = (f.pos, mtime(s.path('changed')), (d.busy, d.again), d.problem, f.busy(), self.settings_at)
                 if now != tab['seen']:
                     d.look()
-                    tab['seen'] = (*now[:2], d.busy, d.problem, *now[4:])
+                    tab['seen'] = (*now[:2], (d.busy, d.again), d.problem, *now[4:])
                     turns = s.turns()
                     info = dict(id=id, title=f.title or f.prompt[:60], project=f.project, prompt=f.prompt[:400], working=f.busy(),
-                                drawing=d.busy, problem=d.problem, translated=s.translated(), settings=self.settings_at, latest=turns[-1] if turns else None,
+                                drawing=d.busy, again=d.again, problem=d.problem, translated=s.translated(), settings=self.settings_at, latest=turns[-1] if turns else None,
                                 asks=not f.busy() and s.asks(), drawn=mtime(s.path('changed')))
                     if info != {k: v for k, v in tab.get('info', {}).items() if k != 'rev'}:
                         tab['rev'] += 1

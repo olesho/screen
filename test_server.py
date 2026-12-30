@@ -88,17 +88,24 @@ with open(home + '/jobs', 'a') as f:
     f.write(json.dumps(dict(job, args=sys.argv[1:], cwd=os.getcwd())) + '\\n')
 if os.path.exists(home + '/slow'):
     time.sleep(60)
+if os.path.exists(home + '/stuck'):   # silent, but for notes that are no progress; the next try works
+    os.remove(home + '/stuck')
+    for _ in range(100):
+        print(json.dumps(dict(type='system', subtype='api_retry')), flush=True)
+        time.sleep(.5)
 if os.path.exists(home + '/broken'):
-    print(json.dumps(dict(is_error=True, result='You have hit your limit')))
+    print(json.dumps(dict(type='result', is_error=True, result='You have hit your limit')))
     sys.exit(1)
 text = job['parts'][0]['text']
 open(job['write']['scene'], 'w').write('<h1 data-u=0>' + text + '</h1><small style="margin-top:40px">' + job['language'] + '</small>')
 open(job['write']['question'], 'w').write(json.dumps(dict(ask='Go on?' if text == 'First answer.' else None, options=[])))
+print(json.dumps(dict(type='assistant', message=dict(content=[dict(type='tool_use')]))), flush=True)
 ok = subprocess.run(job['show'].split(), stdout=subprocess.DEVNULL).returncode == 0
-print(json.dumps(dict(is_error=not ok, result='done')))
+print(json.dumps(dict(type='result', is_error=not ok, result='done')))
 """)
 os.chmod(fake, 0o755)
 env['SCREEN_CLAUDE'] = fake
+env['SCREEN_STALL'] = '4'
 
 
 def jobs():
@@ -194,6 +201,20 @@ try:
     flag('broken', False)
     assert ask('POST', '/s/two/retry', **own)[0] == 200
     until(q, idle('two'), 20)
+    # Claude silent: started anew by itself, and the page says so
+    before = len(jobs())
+    flag('stuck', True)
+    say('one', 'assistant', 'Silent one.', 'end_turn')
+    until(q, lambda m: tab(m, 'one')['again'] and tab(m, 'one')['drawing'], 20)
+    until(q, lambda m: tab(m, 'one')['latest'] == 2 and idle('one')(m), 20)
+    assert len(jobs()) == before + 2
+    # typing /screen tries a failed one again
+    flag('broken', True)
+    say('one', 'assistant', 'Failed one.', 'end_turn')
+    until(q, lambda m: tab(m, 'one')['problem'], 20)
+    flag('broken', False)
+    type_screen('one')
+    until(q, lambda m: tab(m, 'one')['latest'] == 3 and idle('one')(m), 20)
     # a restarted server keeps the tabs, turns to none of them, and catches up
     server.terminate()
     server.wait()
@@ -201,7 +222,7 @@ try:
     server = start()
     q = listen()
     m = until(q, lambda m: len(m['tabs']) == 2 and tab(m, 'two')['latest'] == 7)[1]
-    assert m['focus'] is None and tab(m, 'one')['latest'] == 1
+    assert m['focus'] is None and tab(m, 'one')['latest'] == 3
     until(q, idle('two'), 20)
     # /screen typed: Claude never sees it, and its session's tab is turned to; a brand new session has no transcript yet
     said = type_screen('one')
